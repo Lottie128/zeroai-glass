@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Shell and Python checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y shellcheck
+          shellcheck -S warning -x install.sh uninstall.sh lib/state.sh tests/*.sh
+      - name: Python compiles and has no obvious errors
+        run: |
+          python3 -m py_compile control-center/zeroai-control-center.py tests/test_control_center.py
+          pip install --quiet pyflakes
+          python3 -m pyflakes control-center/zeroai-control-center.py tests/test_control_center.py
+      - name: Settings lists survive XFCE messages in other languages
+        run: bash tests/state-test.sh
+      - name: Scripts are executable (newcomers run ./install.sh)
+        run: test -x install.sh && test -x uninstall.sh && test -x control-center/zeroai-control-center.py && test -x tests/install-test.sh
+
+  install:
+    name: Install and uninstall (minimal XFCE on Ubuntu ${{ matrix.ubuntu }})
+    runs-on: ubuntu-latest
+    container: ubuntu:${{ matrix.ubuntu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["24.04", "26.04"]
+    steps:
+      - name: Install a minimal XFCE desktop and the packages the installer needs
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -q
+          apt-get install -y --no-install-recommends git ca-certificates sudo xvfb xauth dbus-x11 x11-xserver-utils \
+            xfconf xfce4-panel xfwm4 xfce4-settings xfdesktop4 thunar xfce4-terminal \
+            sassc libglib2.0-dev-bin libxml2-utils plank picom dconf-cli fonts-inter fonts-jetbrains-mono \
+            python3-gi gir1.2-gtk-3.0 gir1.2-nm-1.0 fontconfig procps coreutils findutils
+      - uses: actions/checkout@v4
+      - name: Create a normal user (the installer refuses to run as root)
+        run: |
+          useradd -m -s /bin/bash tester
+          cp -r "$GITHUB_WORKSPACE" /home/tester/zeroai-glass
+          chown -R tester: /home/tester/zeroai-glass
+      - name: Control Center unit tests and startup
+        shell: bash
+        run: |
+          set -o pipefail
+          su tester -c 'cd ~/zeroai-glass && xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- tests/control-center-test.sh' 2>&1 | tee /tmp/cc.log
+          if grep -q "skipped" /tmp/cc.log; then echo "FAIL: some Control Center tests were skipped"; exit 1; fi
+      - name: Customised desktop survives install, reinstall and uninstall exactly
+        run: |
+          su tester -c 'cd ~/zeroai-glass && xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- tests/session.sh tests/install-test.sh'
+      - name: Refuses to run as root
+        run: |
+          if ./install.sh --yes --skip-packages; then echo "FAIL: ran as root"; exit 1; fi
+          if ./uninstall.sh; then echo "FAIL: uninstall ran as root"; exit 1; fi
+          echo "PASS: root refused"
