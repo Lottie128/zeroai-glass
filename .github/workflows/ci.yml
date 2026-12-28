@@ -20,9 +20,9 @@ jobs:
           shellcheck -S warning -x install.sh uninstall.sh lib/state.sh tests/*.sh
       - name: Python compiles and has no obvious errors
         run: |
-          python3 -m py_compile control-center/zeroai-control-center.py tests/test_control_center.py
+          python3 -m py_compile control-center/zeroai-control-center.py lib/browser-frame.py tests/test_control_center.py
           pip install --quiet pyflakes
-          python3 -m pyflakes control-center/zeroai-control-center.py tests/test_control_center.py
+          python3 -m pyflakes control-center/zeroai-control-center.py lib/browser-frame.py tests/test_control_center.py
       - name: Settings lists survive XFCE messages in other languages
         run: bash tests/state-test.sh
       - name: Scripts are executable (newcomers run ./install.sh)

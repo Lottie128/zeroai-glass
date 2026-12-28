@@ -42,6 +42,13 @@ echo 'my own icon theme' > "$HOME/.local/share/icons/WhiteSur/index.theme"
 # an unrelated theme whose name looks similar must not be touched
 mkdir -p "$HOME/.themes/WhiteSur-Dark-blue-custom"
 echo 'my own notice' > "$HOME/.themes/WhiteSur-Dark-blue-custom/COPYING"
+# browser profiles: one closed Chrome profile with other settings, one open Chromium profile
+mkdir -p "$C/google-chrome/Default" "$C/google-chrome/Profile 1" "$C/chromium/Default"
+printf '%s' '{"browser":{"custom_chrome_frame":true,"window_placement":{"top":1}},"zoom":{"level":2}}' > "$C/google-chrome/Default/Preferences"
+printf '%s' '{"profile":{"name":"Work"}}' > "$C/google-chrome/Profile 1/Preferences"
+printf '%s' '{"browser":{"custom_chrome_frame":true}}' > "$C/chromium/Default/Preferences"
+ln -s "$(hostname)-12345" "$C/chromium/SingletonLock"     # what a running browser leaves
+browsers_before=$(cat "$C/google-chrome/Default/Preferences" "$C/google-chrome/Profile 1/Preferences" "$C/chromium/Default/Preferences" | sha256sum)
 dconf write /net/launchpad/plank/docks/dock1/icon-size 40
 dconf write /net/launchpad/plank/docks/dock1/dock-items "['mine.dockitem']"
 
@@ -98,6 +105,12 @@ grep -q "Permission is hereby granted" "$HOME/.themes/WhiteSur-Dark-blue/COPYING
 [ "$(cat "$HOME/.themes/WhiteSur-Dark-blue-custom/COPYING")" = "my own notice" ] || fail "an unrelated theme folder was changed"
 grep -q "GNU GENERAL PUBLIC LICENSE" "$HOME/.local/share/icons/WhiteSur-dark/COPYING" || fail "icon licence is not GPL text"
 
+frame() { python3 lib/browser-frame.py get "$1"; }
+[ "$(frame "$C/google-chrome/Default/Preferences")" = false ] || fail "Chrome still draws its own title bar"
+[ "$(frame "$C/google-chrome/Profile 1/Preferences")" = false ] || fail "a second Chrome profile was missed"
+[ "$(frame "$C/chromium/Default/Preferences")" = true ] || fail "changed the settings of a browser that is open"
+grep -q '"zoom":{"level":2}' "$C/google-chrome/Default/Preferences" || fail "lost other browser settings"
+
 # ---------- 3. a second install must be safe ----------
 ./install.sh --yes --skip-packages
 [ "$(awk -F'\t' '$1=="xsettings" && $2=="/Net/ThemeName"' "$HOME/.local/share/zeroai-glass/settings.tsv" | wc -l)" = 1 ] \
@@ -121,5 +134,7 @@ fi
 [ -L "$C/fontconfig/fonts.conf" ] || fail "the fonts.conf link was not restored as a link"
 grep -q 'my-thunar' "$HOME/external-launchers/thunar.dockitem" || fail "the user's own launcher behind the link was not restored"
 [ ! -d "$HOME/.local/share/zeroai-glass" ] || fail "saved state left active after a successful uninstall"
+browsers_after=$(cat "$C/google-chrome/Default/Preferences" "$C/google-chrome/Profile 1/Preferences" "$C/chromium/Default/Preferences" | sha256sum)
+[ "$browsers_before" = "$browsers_after" ] || fail "browser settings are not exactly as they were before install"
 
 echo "PASS: customised desktop survives install, reinstall and uninstall exactly"

@@ -52,6 +52,18 @@ if [ -f "$DATA/plank.dconf" ]; then
   if [ -s "$DATA/plank.dconf" ]; then try dconf load /net/launchpad/plank/docks/dock1/ < "$DATA/plank.dconf"; fi
 fi
 
+step "Restoring your browser title bars"
+if [ -s "${BROWSERS:-}" ]; then
+  while IFS=$TAB read -r prefs old; do
+    [ -n "$prefs" ] && [ -f "$prefs" ] || continue
+    if browser_open "$prefs"; then
+      printf '%s  ✗%s close the browser that uses %s, then run ./uninstall.sh again\n' "$red" "$plain" "$prefs" >&2
+      FAILED=$((FAILED + 1)); continue
+    fi
+    try python3 "$HERE/lib/browser-frame.py" set "$prefs" "$old"
+  done < "$BROWSERS"
+fi
+
 step "Restoring your files"
 if [ -s "$FILES" ]; then
   while IFS=$TAB read -r id path kind; do
