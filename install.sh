@@ -242,6 +242,24 @@ printf '[Desktop Entry]\nType=Application\nName=Plank\nExec=plank\nX-GNOME-Autos
   | write_file "$CONFIG/autostart/plank.desktop"
 ok "dock with Files, Terminal, your browser and Settings"
 
+# ---------- browsers: full screen must be clickable above the dock ----------
+# Chrome's own title bar leaves an unclickable strip along the bottom in full screen, where clicks
+# reach the dock instead (see lib/browser-frame.py). The system title bar has no such strip.
+step "Making Chrome and similar browsers clickable to the bottom edge in full screen"
+browsers_open=0
+while IFS= read -r prefs; do
+  [ -n "$prefs" ] || continue
+  if browser_open "$prefs"; then browsers_open=1; continue; fi
+  old=$(python3 "$HERE/lib/browser-frame.py" get "$prefs" 2>/dev/null) || continue   # not readable: leave it alone
+  awk -F'\t' -v p="$prefs" '$1==p {f=1} END {exit !f}' "$BROWSERS" || printf '%s\t%s\n' "$prefs" "$old" >> "$BROWSERS"
+  python3 "$HERE/lib/browser-frame.py" set "$prefs" false || echo "  Could not change $prefs, so it was left as it was."
+done < <(browser_prefs)
+if [ "$browsers_open" -eq 1 ]; then
+  echo "  A browser is open, so its setting was left alone. In it, right-click an empty part of the tab bar"
+  echo "  and tick \"Use system title bar and borders\". Or close it and run ./install.sh again."
+fi
+ok "browsers use the system title bar"
+
 # ---------- glass effects ----------
 step "Turning on glass effects (blur, rounded corners, shadows)"
 install_file "$HERE/config/picom.conf" "$CONFIG/picom/picom.conf"

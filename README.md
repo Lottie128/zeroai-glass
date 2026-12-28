@@ -89,6 +89,7 @@ git pull
 | "the theme did not install" | Check your internet connection and run `./install.sh` again. The log file named in the message says what went wrong. |
 | The screen tears or feels slow | Your graphics may not support the glass effects. Run `pkill picom` to switch them off for now, and delete `~/.config/autostart/picom.desktop` to keep them off. |
 | The dock is missing after a restart | Run `plank &` once. It starts by itself at every login after that. |
+| In full screen, Chrome's bottom edge can't be clicked and the dock wakes up instead | Chrome is drawing its own title bar. Right-click an empty part of the tab bar and tick **Use system title bar and borders**. The installer does this for you, but only for browsers that are closed while it runs. |
 
 ## How it works
 
@@ -99,6 +100,7 @@ git pull
 3. Downloads the [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) theme, icons and cursors, pinned to tested versions.
 4. Changes your XFCE settings. Before each change it records the old value, and it copies any of your own files it would replace. All of this is kept in `~/.local/share/zeroai-glass/`.
 5. Sets up the Plank dock and the picom compositor so they start at every login.
+   It also switches Chrome, Chromium, Brave, Edge and Vivaldi to the system title bar, for profiles that are closed at the time. Their own title bar leaves an unclickable strip along the bottom of the screen in full screen, where clicks reach the dock instead.
 6. Adds the Control Center to the top bar.
 
 Nothing is changed for other users. The only system file it may add is `/etc/modules-load.d/i2c-dev.conf`, one line that lets brightness control load at boot. It's added only if it doesn't exist, and uninstall removes it only if it's unchanged.

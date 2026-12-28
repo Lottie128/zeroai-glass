@@ -7,6 +7,7 @@
 #   files.tsv      id  path  backup | created                         (files, folders, links)
 #   backup/<id>    the user's original file, folder or link, copied with cp -a
 #   plank.dconf    the dock's original settings
+#   browsers.tsv   Preferences-file  old browser.custom_chrome_frame (true | false | __unset__)
 
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/zeroai-glass
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/zeroai-glass
@@ -14,6 +15,7 @@ CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 SETTINGS=$DATA/settings.tsv
 ARRAYS=$DATA/arrays.tsv
 FILES=$DATA/files.tsv
+BROWSERS=$DATA/browsers.tsv
 BACKUP=$DATA/backup
 TAB=$'\t'
 
@@ -32,7 +34,7 @@ require_desktop_session() {
 
 state_init() {
   mkdir -p "$DATA" "$BACKUP"
-  touch "$SETTINGS" "$ARRAYS" "$FILES"
+  touch "$SETTINGS" "$ARRAYS" "$FILES" "$BROWSERS"
 }
 
 recorded() {  # file key1 key2 -> true if this setting/path is already recorded
@@ -116,4 +118,23 @@ link_file() {  # target linkname
   rm -rf "$2"
   mkdir -p "$(dirname "$2")"
   ln -s "$1" "$2"
+}
+
+# ---- Chrome-family browsers ----
+# Each browser keeps its settings in <config>/<profile>/Preferences, one folder of profiles per browser.
+BROWSER_DIRS=(google-chrome google-chrome-beta google-chrome-unstable chromium BraveSoftware/Brave-Browser microsoft-edge vivaldi)
+
+browser_prefs() {  # every profile's Preferences file, one per line
+  local dir f
+  for dir in "${BROWSER_DIRS[@]}"; do
+    for f in "$CONFIG/$dir"/*/Preferences; do
+      [ -f "$f" ] && printf '%s\n' "$f"
+    done
+  done
+  return 0
+}
+
+browser_open() {  # Preferences-file -> true while that browser is running (it rewrites the file when it closes)
+  local top=${1%/*/Preferences}
+  [ -L "$top/SingletonLock" ] || [ -e "$top/SingletonLock" ]
 }
